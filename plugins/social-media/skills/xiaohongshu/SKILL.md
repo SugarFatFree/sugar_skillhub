@@ -74,6 +74,23 @@ python3 scripts/xhs_client.py login-code      --phone 138xxxxxxxx --code 123456
 
 > 每次需要「接着上次」时，把上一次返回的游标（如 `cursor_score`）回传即可做增量；skill 不保存状态、不自己起循环。
 
+### 登录不上？先跑自检
+
+```bash
+python3 scripts/xhs_client.py doctor
+```
+- 输出 `network`（edith/www 域名 443 连通性）+ `qrcode_api`（扫码创建是否返回 `url`）+ `advice`。
+- **全部 ok 且 `has_qr: true`** → 接口正常、二维码内容正确；若仍扫不出，问题在运行环境网络/设备。
+- **报连接重置 / 300012「当前网络存在风险」/ 461 / 471** → 是本机 IP 被小红书风控（机房 IP 尤其明显），
+  **不是技能或二维码用错**。解决：`--proxy system` 或 `--proxy http://host:port`（**住宅代理最稳**）；
+  机房 IP 即使拿到二维码，扫码确认后也常被 461/471 二次验证挡住——这属平台策略。
+- 小红书对**游客高频/机房 IP** 风控很严，扫码流程在干净住宅网络 + 已登录 App 下才稳定。
+
+> **扫码不需要浏览器**：二维码内容即 `https://www.xiaohongshu.com/mobile/login?qrId=...&xhs_code=...`，
+> 官方 App 扫即可。浏览器只在「运行环境连不上小红书、但本机能开浏览器」时用于**手动登录后取 Cookie**（见下）。
+> 取 Cookie：本机浏览器登录 `https://www.xiaohongshu.com/`，F12→Network 取请求头 `Cookie`（至少含 `a1`、`web_session`），
+> 写入 `assets/config.json` 的 `cookie` 字段或 `--cookie`。
+
 ### 短链 / 无水印图 / 阅读上报
 
 ```bash

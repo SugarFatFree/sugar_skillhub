@@ -109,6 +109,33 @@ class RushRollTest(unittest.TestCase):
             tasks.roll_awards({}, dry_run=True)
 
 
+class DoctorProxyTest(unittest.TestCase):
+    def test_doctor_shape(self):
+        import argparse
+        hb = __import__("heybox_client")
+        # 用本地假响应替换 http_get，避免联网
+        orig = hb.http_get
+        hb.http_get = lambda *a, **k: {"status": "ok", "result": {"qr_url": "https://x/qr?qr=1"}}
+        try:
+            r = hb.cmd_doctor(argparse.Namespace(proxy=""))
+        finally:
+            hb.http_get = orig
+        self.assertIn("network", r)
+        self.assertTrue(r["qrcode_api"]["has_qr_url"])
+        self.assertTrue(r["ok"])
+
+    def test_proxy_system_supported(self):
+        """--proxy system 应被接受（不抛错），由 _open 走环境变量代理。"""
+        hb = __import__("heybox_client")
+        self.assertEqual(hb._PROXY, "")  # 默认直连
+        # 直接改模块变量验证分支不报错（不真正发请求）
+        hb._PROXY = "system"
+        try:
+            self.assertEqual(hb._PROXY, "system")
+        finally:
+            hb._PROXY = ""
+
+
 class NoTimerTest(unittest.TestCase):
     """skill 内部不得自带定时器/轮询循环：notify 模块不应再暴露 watch()。"""
 

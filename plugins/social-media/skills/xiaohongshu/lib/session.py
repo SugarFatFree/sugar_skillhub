@@ -96,6 +96,10 @@ class XhsSession:
 
     # ── 请求 ──
     def _urlopen(self, req: urllib.request.Request):
+        if self.proxy and self.proxy.lower() == "system":
+            # 用环境变量代理（HTTP(S)_PROXY）
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler())
+            return opener.open(req, timeout=self.timeout)
         if self.proxy:
             # 仅 http(s) 代理；socks 需外部依赖，这里不支持
             handler = urllib.request.ProxyHandler({"http": self.proxy, "https": self.proxy})

@@ -184,11 +184,18 @@ def _cookie_header(cookies: Dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in cookies.items())
 
 
-_PROXY = ""  # 由 --proxy 设置；"" = 直连（不受环境变量影响）
+_PROXY = ""  # 由 --proxy 设置；"" = 直连；"system" = 用环境变量代理（HTTP(S)_PROXY）
 
 
 def _open(req: urllib.request.Request, timeout: int):
-    """按 _PROXY 选择直连 / HTTP(S) 代理。直连时显式禁用环境代理，避免误走系统代理。"""
+    """按 _PROXY 选择直连 / 显式代理 / 系统环境代理。
+
+    默认直连（显式禁用环境代理，避免误走系统代理——有些环境代理对目标站点不可用会导致「连接被重置」）。
+    运行环境必须走代理时，用 `--proxy system` 沿用 HTTP(S)_PROXY，或 `--proxy http://host:port` 显式指定。
+    """
+    if _PROXY and _PROXY.lower() == "system":
+        # 空 ProxyHandler 参数 = 交由 urllib 读取环境变量代理
+        return urllib.request.build_opener(urllib.request.ProxyHandler()).open(req, timeout=timeout)
     if _PROXY:
         handler = urllib.request.ProxyHandler({"http": _PROXY, "https": _PROXY})
         return urllib.request.build_opener(handler).open(req, timeout=timeout)
@@ -787,6 +794,52 @@ def cmd_roll(args: argparse.Namespace) -> Dict[str, Any]:
                              dry_run=args.dry_run, award_ids=award_ids)
 
 
+def cmd_doctor(args: argparse.Namespace) -> Dict[str, Any]:
+    """网络/接口自检：逐一探测关键域名与扫码接口，给出可执行的排障建议。
+
+    典型排障：
+      · 连接被重置(WinError 10054)/超时 → 本机网络或代理问题；`--proxy system` 或指定的代理通常可解决。
+      · 扫码接口返回 200 且含 qr_url → 接口正常；若仍扫不出，问题不在接口而在网络/设备。
+    """
+    import socket
+    import ssl
+    checks: List[Dict[str, Any]] = []
+    # 走与请求相同的路径探测（--proxy 非空时经代理，否则直连），避免「socket 直连通、实际请求走代理失败」的误判。
+    for host in ("api.xiaoheihe.cn", "www.xiaoheihe.cn"):
+        entry: Dict[str, Any] = {"target": f"{host}:443"}
+        try:
+            t0 = time.time()
+            req = urllib.request.Request(f"https://{host}/", headers={"User-Agent": DEFAULT_UA}, method="HEAD")
+            with _open(req, 5) as resp:  # noqa: F841 — 仅验证 TLS 握手与可达
+                pass
+            entry.update(ok=True, ms=int((time.time() - t0) * 1000))
+        except urllib.error.HTTPError as exc:  # 4xx/5xx 也说明可达
+            entry.update(ok=True, ms=int((time.time() - t0) * 1000), note=f"HTTP {exc.code}")
+        except urllib.error.URLError as exc:
+            entry.update(ok=False, error=f"网络错误: {exc.reason}")
+        except Exception as exc:
+            entry.update(ok=False, error=f"{type(exc).__name__}: {exc}")
+        checks.append(entry)
+
+    # 再打一次扫码接口，验证签名链路 + 是否返回 qr_url
+    api: Dict[str, Any] = {}
+    try:
+        payload = http_get(PATH_QRCODE, sign_params(PATH_QRCODE, dict(WEB_CLIENT_PARAMS)))
+        qr = ((payload.get("result") or {}) if isinstance(payload, dict) else {}).get("qr_url")
+        api = {"ok": bool(qr), "status": payload.get("status") if isinstance(payload, dict) else None,
+               "has_qr_url": bool(qr)}
+    except RuntimeError as exc:
+        api = {"ok": False, "error": str(exc)}
+
+    all_ok = all(c["ok"] for c in checks) and api.get("ok")
+    advice = []
+    if not all_ok:
+        advice.append("网络不通/被重置：优先用 `--proxy system`（沿用环境代理）或 `--proxy http://host:port` 显式指定。")
+        advice.append("可先在终端 `curl -I https://api.xiaoheihe.cn/account/get_qrcode_url/` 验证本机连通性。")
+        advice.append("若本机确实无法直连小黑盒，可在自己电脑的浏览器登录后复制 Cookie 到 assets/config.json。")
+    return {"ok": all_ok, "network": checks, "qrcode_api": api, "advice": advice}
+
+
 def cmd_notify(args: argparse.Namespace) -> Dict[str, Any]:
     """单次拉取通知；持续监控交给 Agent 的定时器（本 skill 内部不 sleep/不循环）。
 
@@ -906,13 +959,13 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--cookie-file", dest="cookie_file", default=argparse.SUPPRESS,
                         help="含 cookie / cookies 字段的 JSON 文件")
     common.add_argument("--proxy", default=argparse.SUPPRESS,
-                        help="HTTP(S) 代理，如 http://127.0.0.1:7890；默认直连（忽略环境代理）")
+                        help="代理：http://host:port，或 system 用环境变量代理；默认直连")
 
     parser.add_argument("--json", action="store_true", default=True, help="结构化 JSON 输出（默认）")
     parser.add_argument("--plain", action="store_true", help="简洁人读输出")
     parser.add_argument("--cookie", help="Cookie 字符串（优先级最高）")
     parser.add_argument("--cookie-file", dest="cookie_file", help="含 cookie / cookies 字段的 JSON 文件")
-    parser.add_argument("--proxy", help="HTTP(S) 代理，如 http://127.0.0.1:7890；默认直连（忽略环境代理）")
+    parser.add_argument("--proxy", help="代理：http://host:port，或 system 用环境变量代理；默认直连")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # 让每个子命令也能接受全局选项（放在子命令之后时）。
@@ -1027,6 +1080,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-tasks", dest="no_tasks", action="store_true", help="只参与不做任务")
     p.add_argument("--dry-run", dest="dry_run", action="store_true")
     p.set_defaults(func=cmd_roll)
+
+    p = add_sub("doctor", help="网络/接口自检（登录不了先跑它）")
+    p.set_defaults(func=cmd_doctor)
 
     p = add_sub("notify", help="单次拉取通知（@ 提及 / 评论回复；需登录，调用方显式使用）")
     p.add_argument("--kind", choices=["reply", "mention"], default="reply")

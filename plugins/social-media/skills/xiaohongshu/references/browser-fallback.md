@@ -45,3 +45,7 @@ python3 scripts/xhs_client.py note --note-id <id> --xsec-token <token> --cookie 
 | 取 `xsec_token` / 登录 Cookie | 分享链接自带 | 浏览器 `evaluate_script` |
 
 > 原则：能走脚本就别开浏览器；浏览器只为「登录态 / 反风控 / 真实渲染 / 截图」兜底。
+>
+> **扫码不需要浏览器**：`login-qr` 输出的二维码内容即官方 App 扫码用的 `mobile/login?qrId=...`。
+> 浏览器兜底适用于「运行环境被风控/连不上，但你本机能开浏览器」：在本机浏览器登录小红书 → F12 取 `Cookie`（含 `a1`、`web_session`）
+> → 写入 `assets/config.json` 或 `--cookie`。这是网络受限/风控时的正式兜底，不必把二维码塞进浏览器。

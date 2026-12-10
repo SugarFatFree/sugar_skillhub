@@ -56,6 +56,15 @@
   `no bounded long sleep` 断言守护）。发文章/发视频因参考实现仅能走浏览器（MCP），在
   `references/browser-fallback.md` 说明流程，不做伪造的纯 HTTP 上传。
 
+### 登录排障与网络诊断（同版）
+
+- 新增 `doctor` 子命令（两个 skill）：逐一探测关键域名 + 扫码接口，输出 `network`/`qrcode_api`/`advice`，
+  用于区分「接口/二维码问题」与「运行环境网络问题（连接被重置/300012/461）」。
+- `--proxy` 支持 `system`（沿用 `HTTP(S)_PROXY` 环境变量）；默认仍直连。修复部分运行环境因系统代理
+  不可用导致「连接被重置(WinError 10054)、生成不了二维码」的问题（接口本身可正常返回二维码）。
+- 文档补充「登录不上？先跑自检」与「浏览器登录取 Cookie」的正式兜底路径；澄清**扫码登录不需要浏览器**
+  （二维码即官方 App 扫码用的 URL）。
+
 ### 仓库基础设施
 
 - 新增 `.claude-plugin/marketplace.json`（marketplace 名 `sugar-skillhub`）。

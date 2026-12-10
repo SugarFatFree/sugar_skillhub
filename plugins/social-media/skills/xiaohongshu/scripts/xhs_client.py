@@ -248,6 +248,50 @@ def cmd_login_phone_app(args: argparse.Namespace) -> Dict[str, Any]:
     return {"ok": bool(resp.get("success") or resp.get("code") == 0), "saved": saved, "config": path}
 
 
+def cmd_doctor(args: argparse.Namespace) -> Dict[str, Any]:
+    """网络/接口自检（小红书 461/300012/连接重置时先跑它）。"""
+    import urllib.error
+    import urllib.request
+    checks: List[Dict[str, Any]] = []
+    # 走与请求相同的路径探测（--proxy 非空时经代理，否则直连）
+    session_probe = make_session(args)
+    for host in ("edith.xiaohongshu.com", "www.xiaohongshu.com"):
+        entry: Dict[str, Any] = {"target": f"{host}:443"}
+        try:
+            t0 = __import__("time").time()
+            req = urllib.request.Request(f"https://{host}/", method="HEAD",
+                                         headers={"User-Agent": "Mozilla/5.0"})
+            try:
+                with session_probe._urlopen(req):
+                    pass
+            except urllib.error.HTTPError as he:
+                entry_note = f"HTTP {he.code}"
+                entry.update(ok=True, ms=int((__import__("time").time() - t0) * 1000), note=entry_note)
+                checks.append(entry)
+                continue
+            entry.update(ok=True, ms=int((__import__("time").time() - t0) * 1000))
+        except urllib.error.URLError as exc:
+            entry.update(ok=False, error=f"网络错误: {exc.reason}")
+        except Exception as exc:
+            entry.update(ok=False, error=f"{type(exc).__name__}: {exc}")
+        checks.append(entry)
+    api: Dict[str, Any] = {}
+    try:
+        session = make_session(args)
+        resp = session.request("POST", "/api/sns/web/v1/login/qrcode/create", data={"qr_type": 1})
+        d = (resp.get("data") or {}) if isinstance(resp, dict) else {}
+        api = {"ok": bool(d.get("url")), "code": resp.get("code") if isinstance(resp, dict) else None,
+               "msg": resp.get("msg") if isinstance(resp, dict) else None, "has_qr": bool(d.get("url"))}
+    except Exception as exc:
+        api = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    all_ok = all(c["ok"] for c in checks) and api.get("ok")
+    advice = []
+    if not all_ok:
+        advice.append("网络不通/重置/300012：优先 `--proxy system` 或 `--proxy http://host:port`；机房 IP 常被小红书风控。")
+        advice.append("可先 `curl -I https://edith.xiaohongshu.com/` 验证连通性；住宅代理/本机网络通常可解决。")
+    return {"ok": all_ok, "network": checks, "qrcode_api": api, "advice": advice}
+
+
 def cmd_login_qr(args: argparse.Namespace) -> Dict[str, Any]:
     """扫码登录：输出二维码；--wait 时轮询并在成功后保存 Cookie。"""
     from lib import login as xlogin
@@ -314,12 +358,13 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--cookie", default=argparse.SUPPRESS, help="Cookie 字符串（含 a1 / web_session）")
     common.add_argument("--cookie-file", dest="cookie_file", default=argparse.SUPPRESS,
                         help="含 cookie / cookies 字段的 JSON 文件")
-    common.add_argument("--proxy", default=argparse.SUPPRESS, help="HTTP(S) 代理，如 http://127.0.0.1:7890")
+    common.add_argument("--proxy", default=argparse.SUPPRESS,
+                        help="代理：http://host:port，或 system 用环境变量代理")
 
     parser.add_argument("--plain", action="store_true", help="简洁人读输出")
     parser.add_argument("--cookie", help="Cookie 字符串（含 a1 / web_session）")
     parser.add_argument("--cookie-file", help="含 cookie / cookies 字段的 JSON 文件")
-    parser.add_argument("--proxy", default="", help="HTTP(S) 代理，如 http://127.0.0.1:7890")
+    parser.add_argument("--proxy", default="", help="代理：http://host:port，或 system 用环境变量代理")
     sub = parser.add_subparsers(dest="command", required=True)
     _orig_add = sub.add_parser
 
@@ -418,6 +463,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--zone", default="86")
     p.add_argument("--send-code-only", dest="send_code_only", action="store_true")
     p.set_defaults(func=cmd_login_phone_app)
+
+    p = _add("doctor", help="网络/接口自检（登录不了/461/300012 先跑它）")
+    p.set_defaults(func=cmd_doctor)
 
     p = _add("expand", help="展开 xhslink 短链，解析 note_id / xsec_token")
     p.add_argument("url")

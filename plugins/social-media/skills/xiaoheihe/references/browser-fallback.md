@@ -37,6 +37,14 @@
 | 扫码登录后取 Cookie | `login-wait`（输出二维码 + 轮询 + 存 Cookie） | 浏览器手动登录后复制 Cookie |
 
 > 原则：能用脚本（可复现、可批处理）就别开浏览器；浏览器只为「登录态 / 真实渲染 / 截图」兜底。
+>
+> **扫码登录不需要浏览器**：`login-wait` 输出的二维码内容即小黑盒 App 扫码用的 `qr_login?qr=...`，
+> 官方 App 扫即可。仅当**运行环境网络无法直连小黑盒**（`doctor` 报连接重置/超时）但你能在本机开浏览器时，
+> 才用浏览器「手动登录 → 复制 Cookie」这条路：
+> 1. 用本机 Chrome/Edge 打开 `https://www.xiaoheihe.cn/` 登录（人机验证在页面上完成）；
+> 2. `F12` → Network 任一请求头取 `Cookie`（含 `pkey`、`heybox_id`）；
+> 3. 写入 `assets/config.json` 的 `cookie` 字段，或 `--cookie "pkey=...; heybox_id=..."` 传给命令。
+> 这条「浏览器登录取 Cookie」是**网络受限时的正式兜底**，与 chrome-devtools-mcp 自动化无关，也不要求把二维码塞进浏览器。
 
 ## 发文章 / 发视频（仅浏览器可行）
 

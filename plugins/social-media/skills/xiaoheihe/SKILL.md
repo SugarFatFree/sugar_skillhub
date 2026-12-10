@@ -59,7 +59,21 @@ python3 scripts/heybox_client.py login-qrcode --fmt text    # 返回 qr_content 
 - `--fmt png`：用纯标准库（zlib）生成 PNG，无需 Pillow；写当前目录 `heybox_login_qr.png`。
 - 用**小黑盒 App**扫码并确认后，`login-wait` 会保存 `pkey` / `heybox_id` 等 Cookie，后续命令即带登录态。
 > 手机号登录：小黑盒未验证到公开的短信登录接口，本 skill 仅提供扫码登录。
-> 二维码编码器为纯标准库实现，已与参考实现逐位比对一致（见 `tests/`）。
+> 二维码编码器为纯标准库实现，已与参考实现逐位比对一致，并可用解码器实测扫出（见 `tests/`）。
+
+### 登录不上？先跑自检（**不需要浏览器**）
+
+```bash
+python3 scripts/heybox_client.py doctor
+```
+- 输出 `network`（api/www 域名 443 连通性）+ `qrcode_api`（扫码接口是否返回 `qr_url`）+ `advice`。
+- **全部 ok 且 `has_qr_url: true`** → 接口正常，二维码内容正确；若仍扫不出，问题在运行环境的网络或设备。
+- **报「连接被重置 / WinError 10054 / 超时」** → 是本机网络/代理问题，不是技能接口用错（接口本身能返回二维码）。
+  解决：`--proxy system`（沿用环境变量代理）或 `--proxy http://host:port` 显式指定可用代理；
+  或先 `curl -I https://api.xiaoheihe.cn/account/get_qrcode_url/` 验证连通性。
+
+> 说明：扫码登录**不需要浏览器**——二维码内容就是 `https://api.xiaoheihe.cn/account/qr_login/?qr=...`，
+> 官方 App 扫码即可。浏览器仅在「运行环境无法连上小黑盒、但本机能开浏览器」时，用来**手动登录后取 Cookie**（见下）。
 
 ### 匿名可用性（2026-12 实测，供预期管理）
 
