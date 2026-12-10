@@ -1,0 +1,35 @@
+{
+  "name": "social-media",
+  "version": "0.1.0",
+  "description": "社交媒体内容与数据采集插件：小黑盒 / 小红书两大平台的帖子解析、搜索、笔记与评论采集（纯标准库零依赖）",
+  "author": "SugarFatFree",
+  "skills": [
+    {
+      "name": "xiaoheihe",
+      "version": "0.1.0",
+      "description": "小黑盒内容与游戏数据采集：帖子解析、游戏搜索、全球区价与历史价格、扫码登录态检查（纯标准库 hkey 签名）",
+      "keywords": ["小黑盒", "xiaoheihe", "heybox", "帖子", "区价", "史低", "hkey"]
+    },
+    {
+      "name": "xiaohongshu",
+      "version": "0.1.0",
+      "description": "小红书 Web 端数据采集：搜索笔记、笔记详情、评论、用户笔记（纯标准库 x-s / x-rap-param 签名）",
+      "keywords": ["小红书", "xiaohongshu", "XHS", "RedNote", "笔记", "搜索", "评论", "xsec_token"]
+    }
+  ],
+  "keywords": [
+    "社交媒体",
+    "内容采集",
+    "小黑盒",
+    "xiaoheihe",
+    "heybox",
+    "小红书",
+    "xiaohongshu",
+    "XHS",
+    "笔记",
+    "帖子",
+    "评论",
+    "数据采集"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,47 @@
+# 浏览器兜底：用 Chrome DevTools MCP 代替 Playwright
+
+小红书风控是全站性的（461/471、滑块、扫码），纯 HTTP 在机房 IP 上极易被拦。
+本 skill 优先走**纯标准库 HTTP + 签名**；当持续风控、或需要**登录态 / 真实渲染 / 截图**时，
+改用浏览器兜底——用 `chrome-devtools-mcp` 驱动**已登录的真实 Chrome**，而不是 Playwright。
+
+## 为什么用 chrome-devtools-mcp 而不是 Playwright
+
+- 免在目标机安装 Playwright + Chromium（体积大、CI 不友好）。
+- 直接操作**已手动登录**的真实浏览器：天然带 `a1` / `web_session`，指纹可信，最不容易触发风控。
+- 作为 Claude 的工具调用，无需维护浏览器生命周期或写异步脚本。
+
+## 典型流程
+
+前提：环境已接入 `chrome-devtools-mcp`；浏览器里**先手动登录小红书**。
+
+1. **打开页面**
+   - 搜索：`https://www.xiaohongshu.com/search_result?keyword=<关键词>&source=web_search_result_notes`
+   - 笔记：`https://www.xiaohongshu.com/explore/<note_id>?xsec_token=<token>&xsec_source=pc_feed`
+   - 用 `navigate_page` / `new_page` 打开。
+2. **等渲染**：等待笔记卡片 / 正文容器出现（`wait_for` 文案）。
+3. **取数据**
+   - `take_snapshot` 读标题、正文、作者、点赞等。
+   - 需要结构化字段（图片列表、视频地址）时，用 `evaluate_script` 读取
+     `window.__INITIAL_STATE__`（小红书首屏会把笔记数据挂在全局），或拦截到的接口响应。
+4. **截图（可选）**：`take_screenshot`（整页）替代 Playwright 截图。
+
+## 用浏览器抓 `xsec_token`
+
+小红书搜索/详情接口的 `xsec_token` 绑定会话。从浏览器拿到后，可回填给脚本：
+
+```bash
+python3 scripts/xhs_client.py note --note-id <id> --xsec-token <token> --cookie "<浏览器Cookie>"
+```
+
+这样「浏览器负责登录与取 token，脚本负责批处理解析」，兼顾稳定与可复现。
+
+## 与脚本的分工
+
+| 场景 | 首选 | 兜底 |
+| :- | :- | :- |
+| 搜索 / 详情 / 评论（低频、有登录 Cookie） | `scripts/xhs_client.py` | 浏览器取页 |
+| 高频被风控 | — | 浏览器 + 住宅代理 |
+| 笔记页截图 | —（脚本不做） | 浏览器 `take_screenshot` |
+| 取 `xsec_token` / 登录 Cookie | 分享链接自带 | 浏览器 `evaluate_script` |
+
+> 原则：能走脚本就别开浏览器；浏览器只为「登录态 / 反风控 / 真实渲染 / 截图」兜底。

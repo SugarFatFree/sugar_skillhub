@@ -1,0 +1,5 @@
+{
+  "_comment": "复制为同目录 config.json 后填写。cookie 属敏感信息，勿提交到仓库。",
+  "cookie": "pkey=xxx; x_xhh_tokenid=xxx; heybox_id=xxx",
+  "device_id": ""
+}
