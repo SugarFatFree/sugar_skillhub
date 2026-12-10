@@ -74,6 +74,36 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(items[0]["platforms"], ["steam"])
 
 
+class LoginCookieTest(unittest.TestCase):
+    """登录成功时 Cookie 由 Set-Cookie 下发为用户级会话（user_pkey / user_heybox_id），必须保留整条 jar。"""
+
+    def test_cookies_from_headers(self):
+        import os
+        import sys
+        _scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+        if _scripts not in sys.path:
+            sys.path.insert(0, _scripts)
+        import login
+        jar = login._cookies_from_headers([
+            "user_pkey=ABC__; Domain=.xiaoheihe.cn; Path=/; httponly",
+            "user_heybox_id=82766611; Domain=.xiaoheihe.cn; Path=/",
+        ])
+        self.assertEqual(jar, {"user_pkey": "ABC__", "user_heybox_id": "82766611"})
+
+    def test_extract_keeps_whole_jar(self):
+        import os
+        import sys
+        _scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+        if _scripts not in sys.path:
+            sys.path.insert(0, _scripts)
+        import login
+        payload = {"status": "ok", "result": {"account_detail": {"userid": "82766611"}},
+                   "_cookies": {"user_pkey": "PK", "user_heybox_id": "82766611"}}
+        c = login.extract_credentials(payload)
+        self.assertEqual(c["user_pkey"], "PK")
+        self.assertEqual(c["user_heybox_id"], "82766611")
+
+
 class PermissionTest(unittest.TestCase):
     """permission 子命令的 logged_in 必须是稳定 bool（不能把用户 id 当返回值）。"""
 
@@ -86,15 +116,17 @@ class PermissionTest(unittest.TestCase):
         finally:
             hb.http_get = orig
 
-    def test_logged_in_is_bool(self):
-        r = self._run({"status": "ok", "result": {"userid": 12345, "nickname": "甲"}})
+    def test_logged_in_from_permissions(self):
+        # permission 接口返回扁平权限对象；有写权限为 1 即已登录
+        r = self._run({"post_comment_permission": 1, "bbs_upload_video_permission": 1,
+                       "bbs_basic_permission": 0})
         self.assertIs(r["logged_in"], True)
-        self.assertEqual(r["userid"], 12345)
-        self.assertEqual(r["nickname"], "甲")
+        self.assertIn("post_comment_permission", r["permissions_granted"])
 
     def test_not_logged_in(self):
-        r = self._run({"status": "login", "result": {}})
+        r = self._run({"post_comment_permission": 0, "bbs_basic_permission": 0})
         self.assertIs(r["logged_in"], False)
+        self.assertEqual(r["permissions_granted"], [])
 
 
 if __name__ == "__main__":

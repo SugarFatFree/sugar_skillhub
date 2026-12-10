@@ -206,7 +206,8 @@ def _open(req: urllib.request.Request, timeout: int):
 def _do(method: str, path_or_url: str, params: Dict[str, Any],
         cookies: Optional[Dict[str, str]] = None, referer: str = WEB_BASE + "/",
         timeout: int = TIMEOUT_S, body: Optional[bytes] = None,
-        content_type: Optional[str] = None) -> Any:
+        content_type: Optional[str] = None, capture: Optional[Dict[str, Any]] = None) -> Any:
+    """capture（可选）：传入 dict 时，把响应头与 Set-Cookie 原始列表写入其中，便于需要会话 Cookie 的登录流程。"""
     url = path_or_url if path_or_url.startswith("http") else API_BASE + path_or_url
     if params:
         url = url + ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
@@ -225,8 +226,15 @@ def _do(method: str, path_or_url: str, params: Dict[str, Any],
     try:
         with _open(req, timeout) as resp:
             raw = resp.read()
+            if capture is not None:
+                capture["status"] = resp.status
+                capture["headers"] = dict(resp.headers.items())
+                capture["set_cookie"] = resp.headers.get_all("Set-Cookie") or []
     except urllib.error.HTTPError as exc:  # 4xx/5xx
         raw = exc.read() or b""
+        if capture is not None:
+            capture["status"] = exc.code
+            capture["set_cookie"] = exc.headers.get_all("Set-Cookie") or [] if exc.headers else []
         raise RuntimeError(f"HTTP {exc.code}: {raw[:200].decode('utf-8', 'replace')}")
     except urllib.error.URLError as exc:  # 网络 / DNS / 超时
         raise RuntimeError(f"网络错误: {exc.reason}")
@@ -237,9 +245,11 @@ def _do(method: str, path_or_url: str, params: Dict[str, Any],
 
 
 def http_get(path_or_url: str, params: Dict[str, Any], cookies: Optional[Dict[str, str]] = None,
-             referer: str = WEB_BASE + "/", timeout: int = TIMEOUT_S) -> Any:
+             referer: str = WEB_BASE + "/", timeout: int = TIMEOUT_S,
+             capture: Optional[Dict[str, Any]] = None) -> Any:
     """发 GET 请求并按 JSON 解析；HTTP 层错误抛 RuntimeError（由上层转退出码 1）。"""
-    return _do("GET", path_or_url, params, cookies=cookies, referer=referer, timeout=timeout)
+    return _do("GET", path_or_url, params, cookies=cookies, referer=referer, timeout=timeout,
+               capture=capture)
 
 
 def http_post(path_or_url: str, params: Dict[str, Any], data: Dict[str, Any],
@@ -916,13 +926,16 @@ def cmd_login_wait(args: argparse.Namespace) -> Dict[str, Any]:
     mod.render_qr(info["qr_content"], args.fmt)
     deadline = time.time() + info["ttl"]
     last = None
+    jar = dict(info.get("cookies") or {})  # 二维码下发时的会话 Cookie（qr 请求 Set-Cookie）
     while time.time() < deadline:
-        state, payload = mod.poll_state(info["poll_params"])
+        state, payload = mod.poll_state(info["poll_params"], cookies=jar)
+        jar = dict(payload.get("_cookies") or jar)  # 合并本轮新 Set-Cookie
         if state != last:
             print(f"[登录状态] {state}", file=sys.stderr)
             last = state
         if state == "success":
             cookies = mod.extract_credentials(payload)
+            # 至少要有会话身份字段才认为登录可用；只拿到 heybox_id 通常不够
             if not cookies:
                 return {"status": "success", "saved": False,
                         "note": "登录成功但响应未含 Cookie，请在浏览器复制 Cookie 到 config.json"}
@@ -941,17 +954,22 @@ def cmd_permission(args: argparse.Namespace) -> Dict[str, Any]:
     cookies = load_cookies(args)
     if not cookies:
         return {"logged_in": False, "reason": "未提供 Cookie"}
-    params = sign_params(PATH_PERMISSION, {**WEB_CLIENT_PARAMS, "heybox_id": "-1"})
+    # 带登录 Cookie 时用真实 heybox_id，而不是游客的 -1
+    hid = (cookies.get("user_heybox_id") or cookies.get("heybox_id") or "-1")
+    params = sign_params(PATH_PERMISSION, {**WEB_CLIENT_PARAMS, "heybox_id": str(hid)})
     try:
         payload = http_get(PATH_PERMISSION, params, cookies=cookies)
     except RuntimeError as exc:
         return {"logged_in": False, "reason": str(exc)}
-    body = payload.get("result") or payload.get("data") or payload
-    userid = (body or {}).get("userid") if isinstance(body, dict) else None
-    return {"logged_in": bool(payload.get("status") == "ok" or _to_int(userid)),
-            "status": payload.get("status"),
-            "nickname": (body or {}).get("nickname") if isinstance(body, dict) else None,
-            "userid": userid}
+    # permission 接口返回的是权限扁平对象（如 post_comment_permission/bbs_upload_video_permission），
+    # 有任一写权限为 1 即视为登录态有效；登录/游客可据此区分。
+    body = payload.get("result") if isinstance(payload.get("result"), dict) else payload
+    body = body if isinstance(body, dict) else {}
+    perm_keys = [k for k in body if k.endswith("_permission") and isinstance(body.get(k), int)]
+    granted = any(body.get(k) == 1 for k in perm_keys)
+    return {"logged_in": granted,
+            "heybox_id": hid,
+            "permissions_granted": sorted(k for k in perm_keys if body.get(k) == 1)}
 
 
 # ────────────────────────────────────────────────────────────────────────────
