@@ -7,7 +7,7 @@
 
 ## 包含的 Skills
 
-### 1. xiaoheihe（v0.1.0）
+### 1. xiaoheihe（v0.2.0）
 小黑盒（XiaoheiHe / heybox）内容与游戏数据采集：解析帖子（标题/正文/图片/视频/话题/互动数）、
 搜索游戏、查询全球区价与历史价格（史低）、扫码登录态检查。
 
@@ -21,6 +21,7 @@
 - **全功能覆盖**：帖子/评论、推荐流/分区、游戏搜索/详情、全球区价/历史价格、用户主页、
   发评论/发帖/发游戏评价/删帖/关注、签到/任务列表/领券、通知单次拉取。
 - **扫码登录闭环**：`login-wait` 直接输出二维码（终端字符画 / PNG / SVG）并轮询，成功后自动保存 Cookie。
+- **浏览器登录（有桌面最稳）**：`browser-login` 用系统 Chrome 打开官网，人工登录后零依赖读出 Cookie 保存。
 - **不内建定时器**：签到、通知等由 Agent 定时器调用单次命令，skill 自身不 sleep/常驻。
 - **风控可兜底**：`show_captcha` 时改用已登录的 Chrome（chrome-devtools-mcp），见 `references/browser-fallback.md`。
 
@@ -33,7 +34,7 @@ python3 skills/xiaoheihe/scripts/heybox_client.py price-regions 1245620 --plain
 
 **⚠️ 合规提示**：小黑盒接口属非公开、可能变化的客户端契约；请遵守平台条款、控制频率。
 
-### 2. xiaohongshu（v0.1.0）
+### 2. xiaohongshu（v0.2.0）
 小红书（Xiaohongshu / RedNote / XHS）Web 端数据采集：搜索笔记、笔记详情、评论、用户笔记、登录态。
 
 **👥 目标人群：**
@@ -45,6 +46,7 @@ python3 skills/xiaoheihe/scripts/heybox_client.py price-regions 1245620 --plain
 - **零外部依赖**：纯 Python 标准库实现全套请求签名，算法与浏览器参考实现逐字节对齐（有固定向量回归）。
 - **全功能覆盖**：首页推荐、搜索、笔记详情、评论/子评论、用户笔记、点赞、关注、发/删/赞评论；
   短链展开、无水印原图、阅读上报。
+- **浏览器登录（有桌面最稳）**：`browser-login` 用系统 Chrome 打开小红书，人工登录后自动存 Cookie。
 - **扫码登录 + 手机号验证码**：`login-qr` 输出二维码（终端/PNG/SVG）并轮询自动存 Cookie；
   `login-send-code`/`login-code`（Web）与 `login-phone-app`（App 协议）走短信验证码。
 - **稳定 schema + 错误分类**：`lib/parse.py` 规整稳定字段；`need_verify`/`risk_control`/`login_expired` 便于按策略重试或换 IP。

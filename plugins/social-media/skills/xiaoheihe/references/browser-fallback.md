@@ -60,3 +60,9 @@
 4. 发布后用 `take_snapshot` 确认成功提示。
 
 > 这些选择器随上游改版变化，具体参照 MCP 仓库的 `PublishService.cs` / `ArticlePublishService.cs`。
+
+## 内置：`scripts/browser_login.py`（零依赖真实浏览器登录）
+
+小黑盒扫码登录通常够用；当运行环境无法直连小黑盒、但你有桌面浏览器时，用 `scripts/browser_login.py`
+（CLI 子命令 `browser-login`）：`subprocess` 启动系统 Chrome，人工登录小黑盒后自动读出 Cookie（含 `pkey`）
+写入 `assets/config.json`。零三方依赖；无桌面时命令会明确报错，请改用扫码登录。

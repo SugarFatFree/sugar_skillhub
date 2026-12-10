@@ -49,3 +49,13 @@ python3 scripts/xhs_client.py note --note-id <id> --xsec-token <token> --cookie 
 > **扫码不需要浏览器**：`login-qr` 输出的二维码内容即官方 App 扫码用的 `mobile/login?qrId=...`。
 > 浏览器兜底适用于「运行环境被风控/连不上，但你本机能开浏览器」：在本机浏览器登录小红书 → F12 取 `Cookie`（含 `a1`、`web_session`）
 > → 写入 `assets/config.json` 或 `--cookie`。这是网络受限/风控时的正式兜底，不必把二维码塞进浏览器。
+
+## 内置：`scripts/browser_login.py`（零依赖真实浏览器登录）
+
+比起依赖 chrome-devtools-mcp，本 skill 自带 `scripts/browser_login.py`（CLI 子命令 `browser-login`）：
+用 `subprocess` 启动**系统自带 Chrome**（带 `--remote-debugging-port`），用标准库 `socket` 走 CDP，
+打开小红书官网供你**人工完成登录/验证**，检测到 `web_session` 后自动写入 `assets/config.json`。
+
+- 零三方依赖（无需 Playwright / Puppeteer 包 / MCP）。
+- 需要图形界面；纯服务器无桌面时命令会明确报错（此时用扫码或手动 `scripts/set_cookie.py`）。
+- 诊断与手动兜底：`doctor`（网络自检）、`set_cookie.py`（手动喂 `web_session` 并验活）。

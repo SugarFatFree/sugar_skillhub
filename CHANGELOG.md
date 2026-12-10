@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0] - 2026-12-10
+
+### 浏览器登录与登录排障
+
+- 新增 `browser-login` 子命令（两个 skill）：零依赖打开系统 Chrome（subprocess + 标准库 socket 走 CDP），
+  打开官网供**人工登录/验证**，检测到登录态（小红书 `web_session` / 小黑盒 `pkey`）后自动写入 `assets/config.json`。
+  解决小红书网页登录强制人机验证（461/471/300012）导致纯 HTTP 扫码拿不到登录态的问题。
+- 新增 `doctor` 网络自检、`--proxy system` 支持（见下一条历史）、小红书 `set_cookie.py`（手动喂 web_session 并验活）。
+- 文档明确：小红书「有桌面时优先 browser-login」；无桌面时退回扫码/手动 Cookie。
+
 本文件是仓库级变更的单一信源，逐版本记录变更明细。
 
 ## [0.1.0] - 2026-12-10

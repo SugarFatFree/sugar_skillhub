@@ -39,6 +39,7 @@ description: >
 | 定时抢券 | `rush` | 限时券**单次有界窗口**抢（开抢时刻由 Agent 定时器触发） | ✅ 必须 |
 | 0 元抽奖 | `roll` | 发现进行中活动→自动做可做任务→参与（单次） | ✅ 必须 |
 | 通知拉取 | `notify` | **单次**拉取 @/评论回复（不循环，见下） | ✅ 必须 |
+| 浏览器登录 | `browser-login` | 有桌面时打开真实 Chrome，人工登录后自动读 Cookie 保存 | — |
 | 扫码登录 | `login-qrcode` / `login-wait` | 输出二维码（png/svg/终端字符画），轮询并在成功后自动保存 Cookie | — |
 | 登录态 | `permission` | 用 Cookie 检查当前登录状态 | — |
 
@@ -60,6 +61,19 @@ python3 scripts/heybox_client.py login-qrcode --fmt text    # 返回 qr_content 
 - 用**小黑盒 App**扫码并确认后，`login-wait` 会保存 `pkey` / `heybox_id` 等 Cookie，后续命令即带登录态。
 > 手机号登录：小黑盒未验证到公开的短信登录接口，本 skill 仅提供扫码登录。
 > 二维码编码器为纯标准库实现，已与参考实现逐位比对一致，并可用解码器实测扫出（见 `tests/`）。
+
+### 浏览器登录（有桌面时最稳）
+
+小黑盒扫码登录通常够用；若运行环境网络受限、或想直接复用已登录浏览器，可用 `browser-login`
+打开真实 Chrome，你手动登录后脚本自动读 Cookie：
+
+```bash
+python3 scripts/heybox_client.py browser-login            # 弹出 Chrome 打开小黑盒，登录后自动保存
+python3 scripts/heybox_client.py browser-login --profile ~/.heybox-login  # 复用已登录 profile
+```
+
+- 零依赖：`subprocess` 调系统 Chrome + 标准库 `socket` 走 CDP 读 Cookie（含 httpOnly 的 `pkey`）。
+- 检测到 `pkey` 即写入 `assets/config.json` 并退出。无桌面时该命令会明确报错，请改用扫码登录。
 
 ### 登录不上？先跑自检（**不需要浏览器**）
 

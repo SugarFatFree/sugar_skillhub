@@ -794,6 +794,20 @@ def cmd_roll(args: argparse.Namespace) -> Dict[str, Any]:
                              dry_run=args.dry_run, award_ids=award_ids)
 
 
+def cmd_browser_login(args: argparse.Namespace) -> Dict[str, Any]:
+    """打开真实浏览器（桌面）供人工登录，登录后自动读 Cookie 并保存。"""
+    import browser_login
+    rc_argv = ["--platform", "heybox", "--port", str(args.port), "--timeout", str(args.timeout)]
+    if args.chrome:
+        rc_argv += ["--chrome", args.chrome]
+    if args.profile:
+        rc_argv += ["--profile", args.profile]
+    if args.headless:
+        rc_argv += ["--headless"]
+    rc = browser_login.main(rc_argv)
+    return {"ok": rc == 0, "config": browser_login.PLATFORMS["heybox"]["config"]}
+
+
 def cmd_doctor(args: argparse.Namespace) -> Dict[str, Any]:
     """网络/接口自检：逐一探测关键域名与扫码接口，给出可执行的排障建议。
 
@@ -1096,6 +1110,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="输出格式：png 写 heybox_login_qr.png；text 为终端字符画")
     p.add_argument("--no-render", dest="render", action="store_false", help="只返回二维码内容，不渲染")
     p.set_defaults(func=cmd_login_qrcode, render=True)
+
+    p = add_sub("browser-login", help="打开真实浏览器登录并自动保存 Cookie（桌面环境，最稳）")
+    p.add_argument("--chrome", default="", help="Chrome 可执行文件（默认自动查找）")
+    p.add_argument("--port", type=int, default=9334)
+    p.add_argument("--profile", default="", help="用户数据目录（可复用已登录 profile）")
+    p.add_argument("--headless", action="store_true", help="无头模式（仅复用已登录 profile）")
+    p.add_argument("--timeout", type=int, default=600)
+    p.set_defaults(func=cmd_browser_login)
 
     p = add_sub("login-wait", help="扫码并轮询，成功后自动保存 Cookie")
     p.add_argument("--fmt", default="text", choices=["png", "svg", "text"], help="二维码输出格式")

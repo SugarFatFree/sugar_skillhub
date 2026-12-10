@@ -32,6 +32,7 @@ description: >
 | 发评论 / 回复 | `comment` | 发表评论；带 `--reply-comment-id` 则回复某条评论 | ✅ 必须 |
 | 删评论 | `comment-delete` | 删除自己的评论 | ✅ 必须 |
 | 评论点赞 | `comment-like` | 点赞 / 取消点赞（`--undo`）评论 | ✅ 必须 |
+| 浏览器登录 | `browser-login` | 有桌面时打开真实 Chrome，人工登录后自动读 Cookie 保存（最稳） | — |
 | 扫码登录 | `login-qr` | 输出二维码（png/svg/终端字符画），`--wait` 轮询并自动保存 Cookie | — |
 | 手机号登录 | `login-send-code` / `login-code` | Web 端发码 → 提交验证码并保存 Cookie | — |
 | 手机号登录(App) | `login-phone-app` | App 协议：`--send-code-only` 发码 → 校验换 token 登录 | — |
@@ -73,6 +74,30 @@ python3 scripts/xhs_client.py login-code      --phone 138xxxxxxxx --code 123456
 | 阅读上报 | 需要时一次性 | `metrics --note-id <id> --xsec-token <token>` |
 
 > 每次需要「接着上次」时，把上一次返回的游标（如 `cursor_score`）回传即可做增量；skill 不保存状态、不自己起循环。
+
+### 推荐：浏览器登录（有桌面时最稳，尤其小红书）
+
+小红书网页登录常被强制人机验证（461/471/300012），**纯 HTTP 无法代替真人在浏览器完成验证**。
+在有图形界面的桌面环境，用 `browser-login` 打开真实浏览器，你手动登录/验证，脚本自动读出 Cookie：
+
+```bash
+python3 scripts/xhs_client.py browser-login          # 弹出 Chrome 打开小红书，登录后自动保存
+python3 scripts/xhs_client.py browser-login --profile ~/.xhs-login   # 复用已登录 profile
+```
+
+- 工作方式：启动系统 Chrome（带调试端口）→ 打开 `xiaohongshu.com` → 你**在浏览器里完成登录/扫码/验证** →
+  脚本每 2 秒读一次 Cookie，检测到 `web_session` 后写入 `assets/config.json` 并退出（会关闭它开的浏览器）。
+- 零依赖：只用 `subprocess` 调系统 Chrome + 标准库 `socket` 走 CDP，无需 Playwright/Puppeteer 包。
+- 无桌面（纯服务器）时该命令会明确报错；改用上面的「扫码」或手动 `web_session`（见下）。
+
+### 手动提供 web_session（无桌面/浏览器不可用时）
+
+```bash
+# 在任意能登录小红书的浏览器里 F12 → Cookies 取 web_session（连同 a1），交给脚本现场验证并保存：
+python3 scripts/set_cookie.py --web-session "<web_session 的值>"
+python3 scripts/set_cookie.py --cookie "a1=...; web_session=..."
+```
+返回 `ok:true`（带昵称/uid）即成功；`ok:false` 说明 Cookie 无效/过期，不落盘。
 
 ### 登录不上？先跑自检
 

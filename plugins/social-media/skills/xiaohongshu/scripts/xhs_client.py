@@ -248,6 +248,20 @@ def cmd_login_phone_app(args: argparse.Namespace) -> Dict[str, Any]:
     return {"ok": bool(resp.get("success") or resp.get("code") == 0), "saved": saved, "config": path}
 
 
+def cmd_browser_login(args: argparse.Namespace) -> Dict[str, Any]:
+    """打开真实浏览器（桌面）供人工登录，登录后自动读 Cookie 并保存并验证。"""
+    import browser_login
+    argv = ["--platform", "xhs", "--port", str(args.port), "--timeout", str(args.timeout)]
+    if args.chrome:
+        argv += ["--chrome", args.chrome]
+    if args.profile:
+        argv += ["--profile", args.profile]
+    if args.headless:
+        argv += ["--headless"]
+    rc = browser_login.main(argv)
+    return {"ok": rc == 0, "config": browser_login.PLATFORMS["xhs"]["config"]}
+
+
 def cmd_doctor(args: argparse.Namespace) -> Dict[str, Any]:
     """网络/接口自检（小红书 461/300012/连接重置时先跑它）。"""
     import urllib.error
@@ -463,6 +477,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--zone", default="86")
     p.add_argument("--send-code-only", dest="send_code_only", action="store_true")
     p.set_defaults(func=cmd_login_phone_app)
+
+    p = _add("browser-login", help="打开真实浏览器登录并自动保存 Cookie（有桌面时最稳）")
+    p.add_argument("--chrome", default="", help="Chrome 可执行文件（默认自动查找）")
+    p.add_argument("--port", type=int, default=9333)
+    p.add_argument("--profile", default="", help="用户数据目录（可复用已登录 profile）")
+    p.add_argument("--headless", action="store_true", help="无头模式（仅复用已登录 profile）")
+    p.add_argument("--timeout", type=int, default=600)
+    p.set_defaults(func=cmd_browser_login)
 
     p = _add("doctor", help="网络/接口自检（登录不了/461/300012 先跑它）")
     p.set_defaults(func=cmd_doctor)
