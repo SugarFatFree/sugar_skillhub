@@ -788,10 +788,14 @@ def cmd_roll(args: argparse.Namespace) -> Dict[str, Any]:
 
 
 def cmd_notify(args: argparse.Namespace) -> Dict[str, Any]:
-    """单次拉取通知；持续监控交给 Agent 的定时器（本 skill 内部不 sleep/不循环）。"""
+    """单次拉取通知；持续监控交给 Agent 的定时器（本 skill 内部不 sleep/不循环）。
+
+    `--cursor` 默认空串（首次调用即如此）：本命令总会回传 `next_cursor`，下次把该值带回
+    `--cursor` 即做增量（只返回比游标更新的条目）。"""
     import notify
+    cursor = getattr(args, "cursor", "") or ""
     return notify.fetch(load_cookies(args), kind=args.kind, offset=args.offset,
-                        limit=args.limit, cursor=(args.cursor or None))
+                        limit=args.limit, cursor=cursor)
 
 
 def cmd_publish(args: argparse.Namespace) -> Dict[str, Any]:
@@ -876,9 +880,11 @@ def cmd_permission(args: argparse.Namespace) -> Dict[str, Any]:
     except RuntimeError as exc:
         return {"logged_in": False, "reason": str(exc)}
     body = payload.get("result") or payload.get("data") or payload
-    return {"logged_in": _to_int(payload.get("status") == "ok" or (body or {}).get("userid")),
+    userid = (body or {}).get("userid") if isinstance(body, dict) else None
+    return {"logged_in": bool(payload.get("status") == "ok" or _to_int(userid)),
             "status": payload.get("status"),
-            "nickname": (body or {}).get("nickname") if isinstance(body, dict) else None}
+            "nickname": (body or {}).get("nickname") if isinstance(body, dict) else None,
+            "userid": userid}
 
 
 # ────────────────────────────────────────────────────────────────────────────

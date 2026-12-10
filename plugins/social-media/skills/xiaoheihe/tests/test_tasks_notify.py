@@ -46,6 +46,46 @@ class NotifyTest(unittest.TestCase):
         self.assertEqual(r["count"], 2)
         self.assertEqual(r["next_cursor"], "3")
 
+    def test_filter_new_empty_keeps_string_cursor(self):
+        # 空页时 next_cursor 必须是字符串（保留旧值），不能是 None，否则 Agent 回传会丢游标
+        r = notify.filter_new([], "")
+        self.assertEqual(r["count"], 0)
+        self.assertEqual(r["next_cursor"], "")
+        r2 = notify.filter_new([], "abc")
+        self.assertEqual(r2["next_cursor"], "abc")
+
+
+class CmdNotifyCursorTest(unittest.TestCase):
+    """cmd_notify 必须把首次空游标传给 fetch，从而回传 next_cursor（增量链路的关键）。"""
+
+    def setUp(self):
+        import types
+        self.hb = __import__("heybox_client")
+
+    def _run(self, cursor):
+        import argparse
+        args = argparse.Namespace(kind="reply", offset=0, limit=20, cursor=cursor,
+                                  cookie="heybox_id=1", cookie_file=None)
+        captured = {}
+
+        def fake_fetch(cookies, kind, offset, limit, cursor=None):
+            captured["cursor"] = cursor
+            return {"ok": True}
+
+        orig = notify.fetch
+        notify.fetch = fake_fetch
+        try:
+            self.hb.cmd_notify(args)
+        finally:
+            notify.fetch = orig
+        return captured
+
+    def test_empty_cursor_is_forwarded_as_empty_string(self):
+        self.assertEqual(self._run("")["cursor"], "")
+
+    def test_nonempty_cursor_is_forwarded(self):
+        self.assertEqual(self._run("m123")["cursor"], "m123")
+
 
 class RushRollTest(unittest.TestCase):
     def test_extract_follow_uid(self):

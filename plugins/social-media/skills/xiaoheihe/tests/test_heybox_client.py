@@ -74,5 +74,28 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(items[0]["platforms"], ["steam"])
 
 
+class PermissionTest(unittest.TestCase):
+    """permission 子命令的 logged_in 必须是稳定 bool（不能把用户 id 当返回值）。"""
+
+    def _run(self, payload):
+        import argparse
+        orig = hb.http_get
+        hb.http_get = lambda *a, **k: payload
+        try:
+            return hb.cmd_permission(argparse.Namespace(cookie="heybox_id=1", cookie_file=None))
+        finally:
+            hb.http_get = orig
+
+    def test_logged_in_is_bool(self):
+        r = self._run({"status": "ok", "result": {"userid": 12345, "nickname": "甲"}})
+        self.assertIs(r["logged_in"], True)
+        self.assertEqual(r["userid"], 12345)
+        self.assertEqual(r["nickname"], "甲")
+
+    def test_not_logged_in(self):
+        r = self._run({"status": "login", "result": {}})
+        self.assertIs(r["logged_in"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

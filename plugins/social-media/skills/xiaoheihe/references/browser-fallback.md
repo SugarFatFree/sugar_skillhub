@@ -34,7 +34,7 @@
 | 只读帖子正文/图片/视频 URL | `scripts/heybox_client.py post` | 浏览器 `evaluate_script` 读 DOM |
 | 搜索 / 区价 / 历史价 | `scripts/heybox_client.py search/price-*` | 浏览器搜索页 + `take_snapshot` |
 | 详情页截图 | —（脚本不做） | 浏览器 `take_screenshot` |
-| 扫描登录后取 Cookie | `login-qrcode` + `login-state` | 浏览器手动登录后复制 Cookie |
+| 扫码登录后取 Cookie | `login-wait`（输出二维码 + 轮询 + 存 Cookie） | 浏览器手动登录后复制 Cookie |
 
 > 原则：能用脚本（可复现、可批处理）就别开浏览器；浏览器只为「登录态 / 真实渲染 / 截图」兜底。
 

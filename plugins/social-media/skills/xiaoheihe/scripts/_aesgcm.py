@@ -3,7 +3,7 @@ _aesgcm.py — 纯 Python AES-256-GCM 加密（仅用于小黑盒写请求 `_rnd
 
 只用标准库（hashlib 提供 HMAC），零三方依赖。实现 AES-256（FIPS-197）分组加密 +
 GCM 认证模式（NIST SP 800-38D），足以复现浏览器端 `_rnd` 的算法。
-性能不追求极致（写请求量很小），正确性由 tests/test_aesgcm.py 的标准向量回归保证。
+性能不追求极致（写请求量很小），正确性由 tests/test_parsers.py 的 `AesGcmTest` 标准向量回归保证。
 """
 
 from __future__ import annotations

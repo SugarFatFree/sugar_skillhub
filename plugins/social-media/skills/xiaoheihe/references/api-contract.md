@@ -2,7 +2,9 @@
 
 > 小黑盒接口属**非公开、可能变化**的客户端契约，不是平台承诺稳定的自动化 API。
 > 本文件记录实现所依据的端点与算法，便于上游变更时定位修复点。
-> 实现全部落在 `scripts/heybox_client.py`，本文件只做说明。
+> 实现分布在 `scripts/`：`heybox_client.py`（读接口 / hkey / 写签名）、`login.py`（扫码登录）、
+> `tasks.py`（签到/领券/抢券/抽奖/关注/删帖）、`notify.py`（通知单次拉取）、`_aesgcm.py`（写请求 AES-256-GCM）；
+> 本文件只做说明。
 
 ## 端点
 
@@ -16,9 +18,9 @@
 | 扫码状态 | GET | `/account/qr_state/` | 匿名 | 轮询扫码结果 |
 | 登录态 | GET | `/bbs/app/api/user/permission` | hkey 签名 + Cookie | 校验 Cookie 是否有效 |
 
-> hkey 以**完整调用路径**计算：例如历史价的签名路径是 `/game/get_game_prices/history/v2/`，
-> 而请求路径是 `/get_game_prices/history/v2`（域名前缀 `https://api.xiaoheihe.cn/game`）。
-> 签错路径会返回「验证参数错误」。
+> hkey 以 `API_BASE + PATH_*` 的**完整路径**（规整成 `/a/b/`）计算：历史价即
+> `/game/get_game_prices/history/v2/`，实际请求为 `https://api.xiaoheihe.cn/game/get_game_prices/history/v2`。
+> 签名与请求用的必须是同一条 `PATH_*` 常量，签错路径会返回「验证参数错误」。
 
 ## Web 客户端固定参数
 
@@ -85,6 +87,6 @@ _rnd = "16:" + base64url(iv(12B) || AES-256-GCM(key, iv, [time, nonce, path/], A
 ## 已知限制
 
 - 纯 HTTP 在高风控场景可能持续 `show_captcha`；需要时用真实浏览器（Chrome DevTools MCP）兜底。
-- 扫码登录：`login-qrcode` 只能拿到二维码内容；「用 App 扫码」这一步需人工完成，
-  `login-state` 用于轮询，成功后由上层保存 Cookie。
+- 扫码登录：`login-qrcode` 只拿到二维码内容（不轮询）；`login-wait` 输出二维码并轮询，
+  「用 App 扫码」这一步需人工完成，成功后 `login-wait` 自动把 Cookie 写入 `assets/config.json`。
 - 签名/参数随上游改版可能失效，修复点集中在 `hkey()` 与各 `PATH_*` 常量。

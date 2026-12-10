@@ -1,8 +1,9 @@
 """
-notify.py — 小黑盒通知轮询（@ 提及 / 评论回复）。
+notify.py — 小黑盒通知拉取（@ 提及 / 评论回复）。
 
-⚠️ 这是「常驻长轮询」形态：只有调用方**显式**执行 `notify` 子命令时才会运行，skill 本身不会常驻。
-   默认单次轮询（--once）；持续轮询用 --watch --interval N，请自行用日志/管道消费输出。
+⚠️ 本模块是「单次拉取」形态：`fetch()` 请求一次即返回，**不轮询、不 sleep、不起后台循环**。
+   需要「每隔 N 分钟监控新通知」时，由 **Agent 的定时器**周期性调用 `notify` 子命令，并把上次
+   返回的 `next_cursor` 通过 `--cursor` 回传做增量（见 SKILL.md「给 Agent 的定时调度约定」）。
 
 端点（需 pkey 登录态）：
   GET /bbs/app/user/message   @ 提及：message_type=16/17；评论回复：list_type=0
@@ -93,13 +94,15 @@ def filter_new(notifications: List[Dict[str, Any]], cursor: Optional[str]) -> Di
     """
     items = list(notifications or [])
     new_items = items
-    next_cursor = cursor
-    # 用 id 字符串比较增量（游标仅做「是否已见」的粗粒度判断）
+    next_cursor = cursor or ""
+    # 用 id 字符串比较增量（游标仅做「是否已见」的粗粒度判断）：
+    # 命中的游标之前即「比它更新」的条目；未命中视作对方已滚出本页，按全部为新处理。
     if cursor:
         ids = [str(n.get("id") or "") for n in items]
         if cursor in ids:
             idx = ids.index(cursor)
             new_items = items[:idx]
+    # next_cursor 始终为字符串：空页时保留旧游标，保证 Agent 侧可直接回传而不会拿到 null。
     if items:
-        next_cursor = str(items[0].get("id") or cursor or "")
+        next_cursor = str(items[0].get("id") or next_cursor)
     return {"new": new_items, "count": len(new_items), "next_cursor": next_cursor}

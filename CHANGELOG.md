@@ -11,7 +11,7 @@
 - **xiaoheihe v0.1.0**
   - 新增 `scripts/heybox_client.py`：纯 Python 标准库小黑盒客户端，自行实现 hkey 签名（与 JS 参考实现字节级一致）。
   - 子命令：`post`（帖子解析）、`search`（游戏搜索）、`price-regions`（全球区价）、`price-history`（历史价格）、
-    `login-qrcode` / `login-state`（扫码登录）、`permission`（登录态检查）。
+    `login-qrcode`（扫码登录二维码）、`permission`（登录态检查）。
   - `references/api-contract.md`（端点/签名/响应结构）、`references/browser-fallback.md`（Chrome DevTools MCP 兜底）。
   - `tests/test_heybox_client.py`：hkey 固定向量 + 解析逻辑回归。
 - **xiaohongshu v0.1.0**
@@ -61,3 +61,22 @@
 - 新增 `.claude-plugin/marketplace.json`（marketplace 名 `sugar-skillhub`）。
 - 新增 `scripts/check_skillhub.py`（仓库级 SKILL 规范硬门）与 `scripts/pack_skills.py`（打包/同步脚本）。
 - 新增 `.claude/CLAUDE.md` 项目约定与 `.gitignore`（忽略 `output/`、真实 `config.json`、凭据等）。
+
+### 审计修复（同版）
+
+- **文档同步**：修正文档中已不存在的子命令 `login-state`（小黑盒扫码登录实为 `login-wait`），涉及
+  `xiaoheihe/references/api-contract.md`、`xiaoheihe/references/browser-fallback.md` 与本文件早期条目。
+- **文档纠错**：`xiaoheihe/references/api-contract.md` 的「hkey 以完整调用路径计算」示例与实现不符
+  （实现按 `API_BASE + PATH_*` 的完整路径签名），改为与 `heybox_client.py` 一致；并补全脚本分布说明
+  （`login.py` / `tasks.py` / `notify.py` / `_aesgcm.py`）。
+- **去除过时描述**：`xiaoheihe/scripts/notify.py` 模块 docstring 原写「`--once` / `--watch` 常驻长轮询」，
+  与实际「单次拉取、无内建循环」不符，已改为单次拉取 + Agent 定时器约定。
+- **修复 notify 增量游标**：`cmd_notify` 原把 `--cursor ""` 折叠成 `None`，导致首次拉取不回传
+  `next_cursor`，增量链路断开；改为始终回传字符串游标，`filter_new` 空页也保留旧游标（含新增单测）。
+- **修复失效引用**：`_aesgcm.py` 注释指向不存在的 `tests/test_aesgcm.py`（实为 `test_parsers.py` 的
+  `AesGcmTest`）；为 `xiaoheihe` 补齐 `tests/test_qrcode.py`（与 `xiaohongshu` 同名测试对齐，回归刻意重复的二维码编码器）。
+- **补全接口表**：`xiaohongshu/references/xhs-web-api.md` 端点表补齐子评论/首页推荐/点赞/关注/删评论/
+  评论点赞/阅读上报，并注明 `expand` 走短链 302 而非业务接口。
+- **稳定输出**：`permission` 的 `logged_in` 原可能返回用户 id（int），改为稳定的 `bool`，并单列 `userid`。
+- **根 README 用词（待主控处理）**：根 `README.md` 中「2 个 SECURE skill」的 `SECURE` 为无来源修饰，
+  建议改为「2 个 skill」；本次审计未改根 README。

@@ -225,6 +225,8 @@ def cmd_login_phone_app(args: argparse.Namespace) -> Dict[str, Any]:
     session = make_session(args)
     if args.send_code_only:
         return {"sent": True, "result": xs.app_send_code(session, args.phone, zone=args.zone)}
+    if not args.code:
+        raise RuntimeError("缺少 --code：先加 --send-code-only 发码，再带 --code <验证码> 校验登录")
     # 校验验证码
     check = xs.app_check_code(session, args.phone, args.code, zone=args.zone)
     d = (check.get("data") or {}) if isinstance(check, dict) else {}

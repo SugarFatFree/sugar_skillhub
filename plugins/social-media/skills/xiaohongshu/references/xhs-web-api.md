@@ -10,11 +10,19 @@
 | 搜索笔记 | POST | `/api/sns/web/v1/search/notes` | 需 `search_id`；命中 x-rap-param |
 | 笔记详情 | POST | `/api/sns/web/v1/feed` | 需 `xsec_token`；命中 x-rap-param |
 | 笔记评论 | GET | `/api/sns/web/v2/comment/page` | 需 `xsec_token` |
+| 子评论 | GET | `/api/sns/web/v2/comment/sub/page` | 需 `note_id` + `root_comment_id` |
 | 用户笔记 | GET | `/api/sns/web/v1/user_posted` | 命中 x-rap-param |
+| 首页推荐 | POST | `/api/sns/web/v1/homefeed` | 命中 x-rap-param |
 | 当前用户 | GET | `/api/sns/web/v2/user/me` | 需登录 Cookie |
-| 发表评论 | POST | `/api/sns/web/v1/comment/post` | 命中 x-rap-param（写操作，本 skill 未封装） |
+| 点赞笔记 | POST | `/api/sns/web/v1/note/like` | 需登录（写操作） |
+| 关注用户 | POST | `/api/sns/web/v1/user/follow` | 需登录（写操作） |
+| 发表评论 | POST | `/api/sns/web/v1/comment/post` | 命中 x-rap-param（写操作，需登录） |
+| 删评论 | POST | `/api/sns/web/v1/comment/delete` | 需登录（写操作） |
+| 评论点赞/取消 | POST | `/api/sns/web/v1/comment/like` · `.../comment/dislike` | 需登录（写操作） |
+| 阅读上报 | POST | `/api/sns/web/v1/note/metrics_report` | 需登录（营销向） |
 
-域名统一为 `https://edith.xiaohongshu.com`。
+域名统一为 `https://edith.xiaohongshu.com`。`expand`（短链展开）**不调用**上述业务接口，而是本地跟随
+`xhslink.cn` 短链 302 并用正则解析 `note_id` / `xsec_token`（见 `lib/parse.py`）。
 
 ## 请求头
 
