@@ -1,0 +1,14 @@
+{
+  "name": "sugar-skillhub",
+  "owner": {
+    "name": "SugarFatFree"
+  },
+  "plugins": [
+    {
+      "name": "social-media",
+      "source": "./plugins/social-media",
+      "description": "社交媒体内容与数据采集插件：小黑盒 / 小红书两大平台的帖子解析、搜索、笔记与评论采集（纯标准库零依赖）",
+      "version": "0.1.0"
+    }
+  ]
+}

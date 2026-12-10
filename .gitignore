@@ -1,0 +1,24 @@
+/.idea/
+/.vscode/
+/.claude/settings.local.json
+/output/*
+__pycache__/
+
+# 本仓库是技能分发源：所有 skill 的真实 config.json 一律不入库，只提交模板 config.example.json。
+# ⚠️ 不写 plugins/**/*config.json —— 会误伤刻意提交的 config.example.json。
+plugins/**/config.json
+plugins/**/.env*
+
+# per-user 凭证文件（如小红书/小黑盒登录 Cookie 落盘），永不提交；模板 *.example.json 照常提交。
+plugins/*/skills/*/auth.*.json
+plugins/*/skills/*/cookie*.json
+
+# 私钥/证书类材料一律不入库。
+plugins/**/*.pem
+plugins/**/id_rsa*
+plugins/**/id_ed25519*
+plugins/**/*.ppk
+
+# .claude/skills/ 与 .claude/worktrees/ 为本地测试副本 / 隔离 worktree，不提交。
+/.claude/skills/
+/.claude/worktrees/

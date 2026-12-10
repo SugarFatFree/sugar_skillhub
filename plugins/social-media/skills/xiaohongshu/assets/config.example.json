@@ -1,0 +1,5 @@
+{
+  "_comment": "复制为同目录 config.json 后填写。cookie 属敏感信息，勿提交到仓库。",
+  "cookie": "a1=xxx; web_session=xxx; webId=xxx",
+  "proxy": ""
+}
