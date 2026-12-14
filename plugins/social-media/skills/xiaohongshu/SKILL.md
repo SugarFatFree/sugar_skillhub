@@ -27,6 +27,7 @@ description: >
 | 子评论 | `sub-comments` | 拉某条顶层评论下的全部子评论 | 建议 |
 | 用户笔记 | `user-notes` | 某用户发布的笔记列表 | 建议 |
 | 当前用户 | `me` | 返回当前账号信息 | ✅ 必须 |
+| 登录自检 | `permission` | 校验当前 Cookie 是否登录有效，回显昵称/uid | — |
 | 点赞笔记 | `like` | 给笔记点赞 | ✅ 必须 |
 | 关注用户 | `follow` | 关注某用户 | ✅ 必须 |
 | 发评论 / 回复 | `comment` | 发表评论；带 `--reply-comment-id` 则回复某条评论 | ✅ 必须 |
@@ -98,6 +99,15 @@ python3 scripts/set_cookie.py --web-session "<web_session 的值>"
 python3 scripts/set_cookie.py --cookie "a1=...; web_session=..."
 ```
 返回 `ok:true`（带昵称/uid）即成功；`ok:false` 说明 Cookie 无效/过期，不落盘。
+
+### 登录后自检（确认 Cookie 真的有效）
+
+```bash
+python3 scripts/xhs_client.py permission      # 调 /v2/user/me：logged_in=true 且回显昵称/uid 才算有效
+```
+- `logged_in: true` + `nickname`/`user_id` → 登录态可用，后续命令自动带 Cookie。
+- `logged_in: false` + `code: -101` → 未登录/Cookie 失效，重新扫码或 `browser-login`。
+- 返回 `kind: risk_control`（461/471/300012）→ 是本机 IP 被风控，与登录态无关，换住宅代理再试。
 
 ### 登录不上？先跑自检
 

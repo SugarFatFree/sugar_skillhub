@@ -119,6 +119,34 @@ def cmd_me(args: argparse.Namespace) -> Dict[str, Any]:
     return {"logged_in": bool(data), "info": data}
 
 
+def cmd_permission(args: argparse.Namespace) -> Dict[str, Any]:
+    """登录自检：用当前 Cookie 调 /v2/user/me，判定登录态并回显昵称/uid。
+
+    - 已登录：success=true 且 data 含 user_id/nickname → logged_in: true。
+    - 游客/失效：code -101「无登录信息」或空 data → logged_in: false。
+    - 风控（461/471/300012）：抛出 need_verify/risk_control，说明本机 IP 被拦，与登录态无关。
+    """
+    cookies = load_cookies(args)
+    if not cookies.get("web_session"):
+        return {"logged_in": False, "reason": "未提供 web_session（先扫码/browser-login/set_cookie）"}
+    session = make_session(args)
+    try:
+        payload = session.self_info()
+    except (NeedVerify, RiskControl) as exc:
+        return {"logged_in": False, "kind": "risk_control", "reason": str(exc)}
+    except LoginExpired as exc:
+        return {"logged_in": False, "kind": "login_expired", "reason": str(exc)}
+    except (XhsError, RuntimeError) as exc:
+        return {"logged_in": False, "reason": str(exc)}
+    data = (payload.get("data") or payload.get("result") or {}) if isinstance(payload, dict) else {}
+    ok = bool(isinstance(payload, dict) and payload.get("success") is True
+              and isinstance(data, dict) and (data.get("user_id") or data.get("userid") or data.get("nickname")))
+    return {"logged_in": ok,
+            "user_id": data.get("user_id") or data.get("userid") if isinstance(data, dict) else None,
+            "nickname": data.get("nickname") or data.get("nick_name") if isinstance(data, dict) else None,
+            "code": payload.get("code") if isinstance(payload, dict) else None}
+
+
 def cmd_homefeed(args: argparse.Namespace) -> Dict[str, Any]:
     session = make_session(args)
     payload = session.homefeed(xparse.normalize_category(args.category),
@@ -413,6 +441,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = _add("me", help="当前登录用户信息")
     p.set_defaults(func=cmd_me)
+
+    p = _add("permission", help="登录自检：校验当前 Cookie 是否登录有效（回显昵称/uid）")
+    p.set_defaults(func=cmd_permission)
 
     p = _add("homefeed", help="首页推荐流")
     p.add_argument("--category", default="推荐", help="推荐/穿搭/美食/彩妆/影视/职场/情感/家居/游戏/旅行/健身")
